@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sailor Stock Transfer</title>
+<meta name="claude:search" content="A stock transfer tool for retail outlets. First choose how many source outlets to request from (1 to 30), then upload your own outlet's stock report and one Excel stock report per source outlet. It builds a product requirement list either of items you lack or of what you sold (by barcode, style or category), each barcode taken from the one source outlet with the most stock, with filters, search, and Excel and PDF export. Navy header with amber accents and English labels.">
+<style>
+:root{color-scheme:light;--ink:#14243b;--bg:#eef1f6;--card:#fff;--line:#dbe1ea;--acc:#c8861a;--ok:#1f8a5b;--mut:#66758a;--red:#d32f2f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Segoe UI','IBM Plex Sans',system-ui,sans-serif;overflow-x:clip}
+.bn{font-family:'Hind Siliguri','IBM Plex Sans',sans-serif}
+header{background:linear-gradient(120deg,#0f2742,#1d4e7a);color:#fff;padding:26px 16px 58px;border-bottom:4px solid var(--acc)}
+.wrap{max-width:1100px;margin:auto}
+.hd{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:16px}.logo{flex:none;height:clamp(34px,6vw,52px);width:auto;margin-top:2px}
+@media(max-width:520px){.hd{flex-direction:column}.logo{align-self:flex-end}}
+header h1{margin:0;font-size:clamp(24px,4vw,32px);line-height:1.1}
+header p{margin:6px 0 0;color:#c9d8ea}
+main{max-width:1132px;margin:-40px auto 0;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 4px 14px rgba(15,39,66,.08)}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:8px;min-height:40px;padding:8px 14px;font:inherit;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.acc{background:var(--acc)}.btn.done{background:var(--ok)}.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:hover{filter:brightness(1.12)}.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+.name{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.small{color:var(--mut);font-size:13px}
+input[type=number],input[type=text]{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:16px;width:100%;min-height:40px;background:#fff;color:var(--ink)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.ctl label,.fl{font-size:13px;color:var(--mut);display:block}
+.step{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.step b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff}
+.step h2{margin:0;font-size:18px}
+/* step 1 */
+.pick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 28px;align-items:center}
+.dial{display:flex;align-items:center;gap:10px}
+.dial button{width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:24px;cursor:pointer}
+.dial input{width:110px;text-align:center;font-size:44px;font-weight:700;border:0;border-bottom:3px solid var(--acc);border-radius:0;color:var(--ink);padding:0;-moz-appearance:textfield}
+.dial input::-webkit-inner-spin-button{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-width:48px;min-height:40px;border-radius:20px;border:1.5px solid var(--line);background:#fff;font:inherit;font-weight:500;cursor:pointer;color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+@media(max-width:640px){.pick{grid-template-columns:minmax(0,1fr)}}
+/* step 2 */
+.mine{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.srcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px}
+.up{border:2px solid var(--red);background:#fdecec;border-radius:12px;padding:10px;display:grid;gap:4px;align-content:start;position:relative}
+.up.next{animation:blink 1.1s ease-in-out infinite}
+.up.ok{border-color:var(--ok);background:#e6f6ee;animation:none}
+.up .btn{background:var(--red);min-height:36px;font-size:14px}
+.up.ok .btn{background:var(--ok)}
+.up .no{font-size:12px;font-weight:700;color:var(--red)}.up.ok .no{color:var(--ok)}
+.up .x{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:#fff;color:var(--mut);cursor:pointer;font-size:16px;line-height:1}
+.up .err{color:var(--red);font-size:12.5px}
+@keyframes blink{50%{background:#f6a5a5;border-color:#8e0000;box-shadow:0 0 14px rgba(211,47,47,.65)}}
+.bulk{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.pbar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;flex:1 1 160px;max-width:300px}
+.pbar span{display:block;height:100%;background:var(--ok);transition:width .3s}
+/* filters */
+.ms{position:relative}
+.ms>button{width:100%;min-height:40px;text-align:left;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 9px;font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms>button:after{content:'▾';float:right;color:var(--mut)}
+.pn{display:none;position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:3px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(20,36,59,.15);padding:8px;min-width:200px}
+.ms.open .pn{display:block}
+.pn .ls{max-height:210px;overflow:auto;margin-top:6px}
+.pn label{display:flex;gap:7px;align-items:center;padding:3px 2px;cursor:pointer;font-size:14px}
+/* table */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap}
+th{position:sticky;top:0;background:#1b3a5c;color:#fff;z-index:2}
+tbody tr:nth-child(even){background:#f5f7fa}
+tr.off{opacity:.45}
+td.src{font-weight:500;text-align:left}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+.sum{margin-top:10px;border-top:3px solid #1b3a5c;padding-top:8px}
+.total{font-size:17px;font-weight:700}.total b{font-size:22px}.total span{font-weight:400;font-size:13px}
+.cats{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;font-size:13px}
+.srcsum{display:grid;gap:4px;margin-top:10px}
+.sr{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:13px}
+.sr .t{height:14px;background:var(--line);border-radius:4px;overflow:hidden}.sr .t span{display:block;height:100%;background:var(--acc)}
+.sr .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sr b{text-align:right}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px 20px}
+.opts .chips{margin:4px 0 6px}
+.map0{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding-top:8px;border-top:1px dashed #9fd3b6}
+.map0 select,.gt input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:15px;width:100%;min-height:38px;background:#fff;color:var(--ink)}
+.gt input{width:80px;text-align:center;font-weight:700}
+.gt td:nth-child(-n+4){text-align:left}.gt td:nth-child(4){font-weight:600}
+.short{color:var(--red);font-weight:700}
+.warn{background:#fff6e6;border-left:4px solid var(--acc);border-radius:6px;padding:8px 12px;margin-top:8px;font-size:14px}
+.drop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:14px;padding:18px;border:2.5px dashed #1d4e7a;border-radius:12px;background:#f2f6fb;cursor:pointer}
+.drop.over{background:#e3edf8;border-color:var(--acc)}
+.drop .big{width:52px;height:52px;border-radius:12px;background:#1d4e7a;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:700}
+.drop b{font-size:17px}
+@media(max-width:640px){.drop{grid-template-columns:minmax(0,1fr)}.drop .big{display:none}}
+.rm{background:#fff;border:1.5px solid var(--red);color:var(--red);border-radius:8px;min-height:34px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.rm:hover{background:var(--red);color:#fff}
+.mine .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 28px;margin-top:10px}
+.lists h4{margin:0 0 4px;font-size:14px}
+.nl{width:100%;font-size:13.5px}
+.nl td{text-align:left;padding:4px 8px}
+.nl td:first-child{width:3em;color:var(--mut);text-align:right}
+.nl td:last-child{text-align:right;font-weight:700;white-space:nowrap}
+.nl .t{height:10px;background:var(--line);border-radius:4px;overflow:hidden;min-width:60px}.nl .t span{display:block;height:100%;background:var(--acc)}
+#sheet .nl td{border:1px solid #777;padding:2px 6px}
+.bf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:8px 0 6px;padding:12px;background:#f2f6fb;border-radius:10px}
+.bfh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;grid-column:1/-1}
+.bf .ctl{grid-column:1/-1}
+.bf select{border:1.5px solid #1d4e7a;border-radius:8px;padding:6px 8px;font:inherit;font-size:16px;width:100%;min-height:42px;background:#fff;color:var(--ink);font-weight:500}
+details.cols{grid-column:1/-1;border-top:1px dashed #9fd3b6;padding-top:6px}
+details.cols summary{cursor:pointer;font-size:13px;color:var(--mut)}
+.busy{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:60;background:#0f2742;color:#fff;padding:12px 18px;border-radius:10px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid #ffffff55;border-top-color:#fff;animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{text-align:center;color:var(--mut);font-size:12.5px;padding:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+#sheet{display:none;background:#fff;color:#000}
+#sheet h2{font-size:15px;margin:0 0 4px;text-align:center}
+#sheet table{width:100%;font-size:11px;margin-top:5px}
+#sheet th,#sheet td{border:1px solid #777;padding:2px 4px;line-height:1.35;white-space:nowrap;position:static;background:none;color:#000}
+#sheet th{background:#e9eef5}
+#sheet tr{break-inside:avoid}
+@media print{html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}body>*{display:none!important}body>#sheet{display:block!important}}
+@media(prefers-reduced-motion:reduce){.up.next{animation:none}*{transition:none!important}}
+</style></head><body>
+<header><div class="wrap hd"><img class="logo" alt="Sailor" src="data:image/png;base64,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"><div><h1>Stock Transfer Tool</h1><p>Compare your outlet with up to 30 source outlets and build one product requirement.</p></div></div></header>
+<main>
+
+<div class="card">
+ <div class="step"><b>1</b><h2>How many source outlets?</h2></div>
+ <div class="pick">
+  <div class="dial">
+   <button type="button" id="minus" aria-label="Decrease">−</button>
+   <input type="number" id="count" min="1" max="30" value="25" aria-label="Number of source outlets">
+   <button type="button" id="plus" aria-label="Increase">+</button>
+  </div>
+  <div>
+   <div class="chips" id="chips"></div>
+   <input type="range" id="range" min="1" max="30" value="25" aria-label="Number of source outlets slider">
+  </div>
+ </div>
+ <div class="bar" style="margin-top:12px">
+  <span class="small bn" id="cnttxt"></span>
+  <button class="btn acc" id="go">Show upload slots →</button>
+ </div>
+</div>
+
+<div id="step2" hidden>
+<div class="card">
+ <div class="step"><b>2</b><h2>Upload stock reports</h2></div>
+ <div class="up mine" id="u0">
+  <div><div class="small">My Outlet</div><div class="name" id="n0">—</div><div class="err" id="e0"></div></div>
+  <div class="acts"><button type="button" class="rm" id="rm0" hidden>✕ Remove</button><label class="btn" id="b0">Upload Stock Report<input type="file" id="f0" accept=".xls,.xlsx,.csv" hidden></label></div>
+  <div class="map0" id="map0" hidden></div>
+ </div>
+ <div class="bf" id="bfBox" hidden>
+  <div class="bfh"><b>Filter my outlet stock</b> <span class="small" id="bfInfo"></span> <button type="button" class="rm" id="bfClr" style="margin-left:auto">Clear filters</button></div>
+  <div class="ctl" id="bfC"></div>
+ </div>
+ <label class="drop" id="drop">
+  <span class="big">⇪</span>
+  <span><b>Upload all source outlet files at once</b><br><span class="small">Click and select all files together (Ctrl + A, or hold Ctrl and click each), or drag the files here. They fill the source slots in order; if there are more files than slots, slots are added (up to 30).</span></span>
+  <span class="btn acc">Select files</span>
+  <input type="file" id="fm" accept=".xls,.xlsx,.csv" multiple hidden>
+ </label>
+ <div class="bulk">
+  <div style="display:flex;gap:10px;align-items:center;flex:1 1 300px">
+   <span class="small" id="uptxt"></span><div class="pbar"><span id="upbar"></span></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="rm" id="clr">✕ Remove all source files</button><button type="button" class="rm" id="clrAll">✕ Remove all files</button></div>
+ </div>
+ <div class="srcs" id="srcs"></div>
+ <p class="small" style="margin:8px 0 0">You can still upload or replace one outlet in its own slot. Files are read on this computer and never sent anywhere.</p>
+</div>
+
+<div class="card">
+ <div class="step"><b>3</b><h2>Requirement basis</h2></div>
+ <div class="opts">
+  <div><span class="fl">Requirement type</span><div class="chips" id="modeC"></div></div>
+  <div id="lvlBox"><span class="fl">Count per</span><div class="chips" id="lvlC"></div></div>
+  <div id="needBox"><span class="fl">Need = what went out as</span><div class="chips" id="needC"></div></div>
+ </div>
+ <p class="small" id="basisTxt" style="margin:4px 0 0"></p>
+ <div id="grpBox" hidden>
+  <div class="bar" style="margin-top:12px"><b id="grpTitle"></b><input type="text" id="gq" placeholder="Search" aria-label="Search groups" style="max-width:240px"></div>
+  <div id="grpWarn"></div>
+  <div class="tw" style="max-height:340px"><table class="gt"><thead><tr><th>Gender</th><th>Master Category</th><th>Category</th><th id="gcol">Style</th><th>Receive Qty</th><th>Sale Qty</th><th>Transfer Qty</th><th>Stock Qty</th><th>Need</th><th>Found</th><th>Short</th></tr></thead><tbody id="gtb"></tbody></table></div>
+  <p class="small" style="margin:6px 0 0">You can type your own number in Need. Short = not available at any source outlet.</p>
+ </div>
+</div>
+
+<div class="card">
+ <div class="step"><b>4</b><h2>Filters</h2></div>
+ <div class="ctl" id="filters"></div>
+ <div class="ctl" style="margin-top:10px">
+  <div><label for="keep">Minimum left at source (pcs)</label><input type="number" id="keep" value="1" min="0"></div>
+  <div><label for="max">Maximum per barcode (pcs)</label><input type="number" id="max" value="3" min="1"></div>
+  <div><label for="q">Search</label><input type="text" id="q" placeholder="Barcode / Style / Color"></div>
+ </div>
+</div>
+
+<div class="card"><div class="bar"><div><b>Product Requirement</b> <span class="small" id="cnt"></span></div><div><button class="btn" id="pr">Print</button> <button class="btn" id="pdf">PDF</button> <button class="btn acc" id="xls">Excel</button></div></div>
+ <div class="tw"><table><thead><tr><th><input type="checkbox" id="all" checked aria-label="Select all"></th><th>Source Outlet</th><th>Gender</th><th>Master Category</th><th>Category</th><th>Style</th><th>Color</th><th>Size</th><th>Barcode</th><th>Season</th><th>My Receive Qty</th><th>My Sale Qty</th><th>My Transfer Qty</th><th>My Stock Qty</th><th>Their Stock</th><th>Request Qty</th></tr></thead><tbody id="tb"></tbody></table>
+ <div style="text-align:center;padding:10px"><button type="button" class="btn ghost" id="more" hidden></button></div>
+ <div class="empty" id="empty">Upload My Outlet and at least one source outlet report to see the requirement here.</div></div>
+ <div id="total"></div></div>
+</div>
+
+</main>
+<footer>Apps developed by Rangpur Team</footer>
+<div class="toast" id="toast" role="status"></div>
+<div class="busy" id="busy" hidden><span class="spin"></span><span id="busytxt">Reading…</span></div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const MAX=30,KEY='stockTransferMulti.v1';
+let count=25,built=false,rows=[],shown=500;
+const S=Array.from({length:MAX},()=>null); // source outlets
+let MY=null;
+const num=v=>parseFloat(String(v??'').replace(/,/g,''))||0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bn=n=>String(n);
+const dash=v=>v===null||v===undefined?'—':v;
+const F=[{k:'src',l:'Source Outlet'},{k:'gender',l:'Gender'},{k:'master',l:'Master Category'},{k:'cat',l:'Category'},{k:'season',l:'Season'},{k:'style',l:'Style'},{k:'color',l:'Color'}];
+const sel={};F.forEach(f=>sel[f.k]=new Set());
+const fi=(h,re,ex)=>h.findIndex(x=>re.test(x)&&!(ex&&ex.test(x)));
+const pick=(h,res,ex)=>{for(const re of res){const i=fi(h,re,ex);if(i>=0)return i}return -1};
+const MONEY=/value|amount|amt|price|tk|taka|mrp|cost|rate|disc|date|%/i;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');if(s.count)count=s.count;if(s.keep!=null)$('keep').value=s.keep;if(s.max)$('max').value=s.max}catch(e){}
+const B={mode:'zero',lvl:'style',sold:true,trf:false};let needOv={},groups=[];
+try{Object.assign(B,JSON.parse(localStorage.getItem(KEY)||'{}').basis||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({count,keep:$('keep').value,max:$('max').value,basis:B}))}catch(e){}};
+
+/* ---------- parse (same rules as the original tool) ---------- */
+function parse(buf,fname){
+ const wb=XLSX.read(new Uint8Array(buf),{type:'array',dense:true,cellFormula:false,cellHTML:false,cellText:false,cellNF:false,cellStyles:false});
+ // blank rows are dropped first, so the last 2 real rows (report totals/footer) are always the ones left out
+ let a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false}).filter(r=>r.some(c=>String(c).trim()!==''));
+ const name=String((a[0]||[])[1]||'').trim()||fname.replace(/\.(xlsx|xls|csv)$/i,'')||'Unknown Outlet';
+ a=a.slice(0,Math.max(0,a.length-2));
+ const hi=a.findIndex((r,i)=>i<20&&r.filter(c=>/barcode|style|colou?r|size|stock|qty|rcv/i.test(String(c))).length>=3);
+ if(hi<0)throw new Error('Header row not found');
+ const h=a[hi].map(x=>String(x).trim());
+ const rc=/rcv|receiv/i,notStock=/rcv|receiv|sale|sold|trans|trf|open|value|amount|amt|price|cost|mrp|%/i;
+ const c={bar:fi(h,/barcode|bar code|ean/i),style:fi(h,/style/i),color:fi(h,/colou?r/i),size:fi(h,/size/i),rcv:pick(h,[/^(rcv|receive|received)\s*(qty|quantity|pcs)?$/i,/rcv|receiv/i],MONEY),
+  gender:fi(h,/gender/i),master:fi(h,/master/i),cat:fi(h,/categ/i,/master/i),season:fi(h,/season|^a02$/i)};
+ c.stock=pick(h,[/^stock\s*(qty|quantity|pcs)$/i,/^closing\s*(stock|qty|quantity|balance)?\s*(qty|quantity)?$/i,/^(stock|balance|closing)$/i,/closing/i,/balance/i,/stock/i,/on.?hand/i,/qty|quantity/i],notStock);
+ if(c.stock<0)throw new Error('Stock column not found');
+ c.sold=pick(h,[/^(sale|sales|sold)\s*(qty|quantity|pcs)?$/i,/sold|sale/i],/return|value|amount|amt|price|tk|taka|mrp|cost|rate|disc|date|%/i);
+ c.trf=pick(h,[/^(transfer|trf|tr|trans)\.?\s*(out)?\s*(qty|quantity|pcs)?$/i,/transfer|trans\.?\s*out|trf|t\.?\s*out|^tr\b|^to\s*qty|issue|dispatch|deliver|sent|send/i],/\bin\b|receiv|rcv|value|amount|amt|price|cost|%/i);
+ const d={name,file:fname,h,data:a.slice(hi+1),c};agg(d);return d;
+}
+function agg(d){
+ const c=d.c,g=(r,i)=>i>=0?String(r[i]).trim():'';
+ const m=new Map();
+ for(const r of d.data){
+  const bar=g(r,c.bar),st=g(r,c.style),co=g(r,c.color),sz=g(r,c.size);
+  const key=bar||[st,co,sz].join('|');
+  if(!key.replace(/\|/g,''))continue;
+  const o=m.get(key)||{key,bar,style:st,color:co,size:sz,gender:g(r,c.gender),master:g(r,c.master),cat:g(r,c.cat),season:g(r,c.season),stock:0,rcv:0,sold:0,trf:0};
+  if(c.stock>=0)o.stock+=num(r[c.stock]);if(c.rcv>=0)o.rcv+=num(r[c.rcv]);
+  if(c.sold>=0)o.sold+=num(r[c.sold]);if(c.trf>=0)o.trf+=num(r[c.trf]);
+  m.set(key,o);
+ }
+ d.m=m;
+}
+// files are read one at a time so big reports (100k+ rows) don't freeze the screen
+const Q=[];let busy=false;
+function load(f,done,isSrc){Q.push({f,done,isSrc});pump()}
+function pump(){
+ if(busy)return;const job=Q.shift();
+ if(!job){$('busy').hidden=true;return}
+ busy=true;$('busy').hidden=false;$('busytxt').textContent=`Reading ${job.f.name}…`+(Q.length?` (${Q.length} more waiting)`:'');
+ const fin=d=>{busy=false;try{job.done(d)}finally{setTimeout(pump,20)}};
+ const f=job.f;
+ if(!/\.(xlsx|xls|csv)$/i.test(f.name)){fin({err:'Only .xlsx, .xls or .csv',file:f.name});return}
+ if(!window.XLSX){fin({err:'Excel reader did not load, refresh the page',file:f.name});return}
+ const rd=new FileReader();
+ rd.onerror=()=>fin({err:'Could not read the file',file:f.name});
+ rd.onload=()=>setTimeout(()=>{try{const d=parse(rd.result,f.name);
+   if(job.isSrc){for(const [k,o] of d.m)if(o.stock<=0)d.m.delete(k);delete d.data}
+   fin(d)}catch(err){fin({err:err.message,file:f.name})}},30);
+ rd.readAsArrayBuffer(f);
+}
+
+/* ---------- step 1 ---------- */
+function setCount(v){
+ v=Math.max(1,Math.min(MAX,parseInt(v)||1));count=v;
+ $('count').value=v;$('range').value=v;
+ $('chips').innerHTML=[5,10,15,20,25,30].map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===v}">${c}</button>`).join('');
+ $('cnttxt').textContent=`${v} source outlet upload slot${v==1?'':'s'} will be created.`;
+ save();if(built){drawSlots();calc()}
+}
+$('minus').onclick=()=>setCount(count-1);
+$('plus').onclick=()=>setCount(count+1);
+$('count').addEventListener('input',e=>{if(e.target.value)setCount(e.target.value)});
+$('range').addEventListener('input',e=>setCount(e.target.value));
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)setCount(b.dataset.c)};
+$('go').onclick=()=>{built=true;$('step2').hidden=false;$('go').textContent='Update slots ✓';drawSlots();calc();$('step2').scrollIntoView({behavior:'smooth'})};
+
+/* ---------- step 2 ---------- */
+function drawSlots(){
+ $('drop').hidden=count<2;
+ const anySrc=S.slice(0,count).some(Boolean);$('clr').hidden=!anySrc;$('clrAll').hidden=!(anySrc||MY);$('rm0').hidden=!MY;
+ const firstEmpty=!MY?-1:S.slice(0,count).findIndex(s=>!s||s.err);
+ $('u0').className='up mine'+(MY&&!MY.err?' ok':' next');
+ $('n0').textContent=MY&&!MY.err?MY.name:'—';
+ $('e0').textContent=MY&&MY.err?MY.file+': '+MY.err:'';
+ $('b0').firstChild.textContent=MY&&!MY.err?'✓ Uploaded':'Upload Stock Report';
+ $('b0').className='btn'+(MY&&!MY.err?' done':'');
+ const mm=$('map0');mm.hidden=!(MY&&!MY.err);drawBF();
+ if(MY&&!MY.err){const o=k=>`<option value="-1">— none —</option>`+MY.h.map((x,j)=>`<option value="${j}" ${MY.c[k]===j?'selected':''}>${esc(x)}</option>`).join('');
+  const L=[['gender','Gender'],['master','Master Category'],['cat','Category'],['rcv','Receive Qty'],['sold','Sale Qty'],['trf','Transfer Qty'],['stock','Stock Qty']];
+  const miss=L.filter(([k])=>MY.c[k]<0).map(([,l])=>l);
+  mm.innerHTML=miss.length?`<details class="cols" open><summary><b style="color:var(--red)">Some columns were not found in your file: ${esc(miss.join(', '))}</b>. Pick them below (advanced).</summary><div class="map0" style="border:0">`+L.filter(([k])=>MY.c[k]<0).map(([k,l])=>`<div><label class="fl" for="mp_${k}">Which file column is ${l}?</label><select id="mp_${k}" data-k="${k}">${o(k)}</select></div>`).join('')+`</div></details>`:`<span class="small" style="grid-column:1/-1;color:var(--ok)">✓ Gender, Master Category, Category, Receive, Sale, Transfer and Stock columns read from the file.</span>`;}
+ $('srcs').innerHTML=S.slice(0,count).map((s,i)=>{const ok=s&&!s.err;return `<div class="up ${ok?'ok':''} ${i===firstEmpty?'next':''}">
+  <span class="no">Source ${i+1}</span>
+  <div class="name" style="font-size:15px">${ok?esc(s.name):'—'}</div>
+  ${ok?`<span class="small">${s.m.size} barcodes in stock · ${esc(s.file)}</span>`:''}
+  ${s&&s.err?`<span class="err">${esc(s.file)}: ${esc(s.err)}</span>`:''}
+  ${s?`<button type="button" class="rm" data-x="${i}" aria-label="Remove source ${i+1} file">✕ Remove</button>`:''}
+  <label class="btn">${ok?'✓ Uploaded':'Upload'}<input type="file" data-f="${i}" accept=".xls,.xlsx,.csv" hidden></label></div>`}).join('');
+ const n=S.slice(0,count).filter(s=>s&&!s.err).length+(MY&&!MY.err?1:0);
+ $('uptxt').textContent=`${n} / ${count+1} uploaded`;
+ $('upbar').style.width=(n/(count+1)*100)+'%';
+}
+$('f0').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;load(f,d=>{MY=d;MF.forEach(x=>MS[x.k].clear());drawSlots();calc()});e.target.value=''});
+$('srcs').addEventListener('change',e=>{const i=e.target.dataset.f;if(i===undefined||!e.target.files[0])return;load(e.target.files[0],d=>{S[+i]=d;drawSlots();calc()},true)});
+$('map0').addEventListener('change',e=>{const k=e.target.dataset.k;if(k&&MY){MY.c[k]=+e.target.value;agg(MY);calc()}});
+$('srcs').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){S[+b.dataset.x]=null;drawSlots();calc()}});
+function bulk(list){
+ let fs=[...list].filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name));
+ if(!fs.length){toast('No Excel or CSV files found');return}
+ fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ let empty=S.map((s,i)=>i).filter(i=>i<count&&(!S[i]||S[i].err));
+ if(fs.length>empty.length){
+  const used=S.slice(0,count).filter(s=>s&&!s.err).length;
+  setCount(Math.min(MAX,used+fs.length));
+  empty=S.map((s,i)=>i).filter(i=>i<count&&(!S[i]||S[i].err));
+ }
+ if(fs.length>empty.length)toast(`Only 30 outlets fit — ${fs.length-empty.length} file(s) left out.`);
+ const take=fs.slice(0,empty.length);let done=0;
+ $('uptxt').textContent=`Reading ${take.length} files…`;
+ take.forEach((f,k)=>load(f,d=>{S[empty[k]]=d;drawSlots();if(++done===take.length){calc();const bad=take.length-empty.slice(0,take.length).filter(i=>S[i]&&!S[i].err).length;toast(`${take.length-bad} file(s) uploaded`+(bad?`, ${bad} with errors`:''))}},true));
+}
+$('fm').addEventListener('change',e=>{const f=e.target.files;bulk(f);e.target.value=''});
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('over')));
+dz.addEventListener('drop',e=>{e.preventDefault();bulk(e.dataTransfer.files)});
+window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault());
+$('clr').onclick=()=>{S.fill(null);drawSlots();calc();toast('All source files removed')};
+$('clrAll').onclick=()=>{S.fill(null);MY=null;drawSlots();calc();toast('All files removed')};
+$('rm0').onclick=()=>{MY=null;drawSlots();calc();toast('My Outlet file removed')};
+['keep','max'].forEach(i=>$(i).addEventListener('input',()=>{save();calc()}));
+$('q').addEventListener('input',draw);
+$('all').addEventListener('change',e=>{vis().forEach(r=>r.on=e.target.checked);draw()});
+
+/* ---------- requirement basis ---------- */
+const chip=(k,v,l,on)=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+function drawBasis(){
+ $('modeC').innerHTML=chip('mode','zero','Items I have 0 of',B.mode==='zero')+chip('mode','sold','Replace what I sold',B.mode==='sold');
+ $('lvlC').innerHTML=[['bar','Barcode'],['style','Style'],['cat','Category'],['master','Master Category']].map(([v,l])=>chip('lvl',v,l,B.lvl===v)).join('');
+ $('needC').innerHTML=chip('sold',1,'Sold',B.sold)+chip('trf',1,'Transferred out',B.trf);
+ $('lvlBox').hidden=$('needBox').hidden=B.mode!=='sold';
+ const what=[B.sold&&'sold',B.trf&&'transferred out'].filter(Boolean).join(' + ')||'nothing (choose Sold or Transferred out)';
+ $('basisTxt').textContent=B.mode==='zero'
+  ?'Every barcode you have 0 of is requested from one outlet only: the one with the most stock.'
+  :`For each ${{bar:'barcode',style:'style',cat:'category',master:'master category'}[B.lvl]}, the need is what you ${what}. Example: received 10, sold 5 → need 5. The pieces are spread over its sizes and colors, fewest-in-stock first, and each barcode comes from the one outlet with the most stock.`;
+}
+document.querySelector('.opts').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
+ if(k==='mode'||k==='lvl')B[k]=b.dataset.v;else B[k]=!B[k];
+ save();drawBasis();calc()});
+$('gq').addEventListener('input',drawGroups);
+$('gtb').addEventListener('change',e=>{const g=e.target.dataset.g;if(g===undefined)return;const v=e.target.value.trim();
+ if(v==='')delete needOv[B.lvl+'|'+g];else needOv[B.lvl+'|'+g]=Math.max(0,Math.round(num(v)));calc()});
+/* ---------- my outlet filters (multi-select, All, search) ---------- */
+const MF=[{k:'gender',l:'Gender'},{k:'master',l:'Master Category'},{k:'cat',l:'Category'},{k:'season',l:'Season'},{k:'rcv',l:'Receive Qty',n:1},{k:'sold',l:'Sale Qty',n:1},{k:'trf',l:'Transfer Qty',n:1},{k:'stock',l:'Stock Qty',n:1}];
+const MS={};MF.forEach(f=>MS[f.k]=new Set());
+const ZERO={rcv:0,sold:0,trf:0,stock:0};
+const mv=(o,k)=>String(o[k]??'');
+const okMy=(o,ex)=>MF.every(f=>f.k===ex||!MS[f.k].size||MS[f.k].has(mv(o,f.k)));
+// a source item passes when its own text fields match and my own figures for that barcode match
+const okBF=o=>{const mine=MY&&MY.m.get(o.key)||ZERO;return MF.every(f=>!MS[f.k].size||MS[f.k].has(mv(f.n?mine:o,f.k)))};
+MF.forEach(f=>{
+ const d=document.createElement('div');d.className='ms';d.id='mf_'+f.k;
+ d.innerHTML=`<span class="fl">${f.l}</span><button type="button"></button><div class="pn"><input type="text" placeholder="Search..." aria-label="Search ${f.l}"><div class="ls"></div></div>`;
+ $('bfC').appendChild(d);
+ d.querySelector('button').onclick=()=>{const o=d.classList.contains('open');document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open'));if(!o){d.classList.add('open');mfList(f);d.querySelector('input').focus()}};
+ d.querySelector('input').oninput=()=>mfList(f);
+});
+function mfList(f){
+ const d=$('mf_'+f.k),t=d.querySelector('input').value.trim().toLowerCase(),ls=d.querySelector('.ls');
+ let o=[...new Set([...MY.m.values()].filter(x=>okMy(x,f.k)).map(x=>mv(x,f.k)).filter(v=>v!==''))];
+ o.sort(f.n?(a,b)=>+a-+b:(a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ o=o.filter(v=>v.toLowerCase().includes(t));
+ const S2=MS[f.k];
+ ls.innerHTML=`<label><input type="checkbox" data-all ${S2.size?'':'checked'}> <b>All</b></label>`+o.slice(0,1000).map(v=>`<label><input type="checkbox" data-v="${esc(v)}" ${S2.has(v)?'checked':''}> ${esc(v)}</label>`).join('')+(o.length>1000?`<div class="small">Type to search ${o.length-1000} more…</div>`:'');
+ ls.querySelectorAll('input').forEach(c=>c.onchange=()=>{
+  if(c.hasAttribute('data-all'))S2.clear();else{c.checked?S2.add(c.dataset.v):S2.delete(c.dataset.v)}
+  mfList(f);mfBtns();calc();
+ });
+}
+function mfBtns(){MF.forEach(f=>{const n=MS[f.k].size;$('mf_'+f.k).querySelector('button').textContent=n?(n==1?[...MS[f.k]][0]:n+' selected'):'All'});
+ const on=MF.filter(f=>MS[f.k].size).length;$('bfClr').hidden=!on;
+ if(MY&&!MY.err){const c=[...MY.m.values()].filter(o=>okMy(o)).length;$('bfInfo').textContent=on?`${c} of ${MY.m.size} barcodes match`:`${MY.m.size} barcodes`}}
+function drawBF(){const box=$('bfBox');box.hidden=!(MY&&!MY.err);if(!box.hidden)mfBtns()}
+$('bfClr').onclick=()=>{MF.forEach(f=>MS[f.k].clear());mfBtns();calc()};
+
+function drawGroups(){
+ const show=B.mode==='sold'&&MY&&!MY.err;$('grpBox').hidden=!show;if(!show)return;
+ const L={bar:'Barcode',style:'Style',cat:'Category',master:'Master Category'}[B.lvl];$('gcol').textContent=L;
+ const w=[];if(B.sold&&MY.c.sold<0)w.push('Sold column not found in My Outlet report. Choose it under My Outlet above.');
+ if(B.trf&&MY.c.trf<0)w.push('Transferred out column not found in My Outlet report. Choose it under My Outlet above.');
+ if(!S.some(s=>s&&!s.err))w.push('Upload source outlet reports to find the pieces.');
+ $('grpWarn').innerHTML=w.map(x=>`<div class="warn">${esc(x)}</div>`).join('');
+ const q=$('gq').value.trim().toLowerCase(),list=groups.filter(G=>!q||G.label.toLowerCase().includes(q));
+ const need=groups.reduce((t,G)=>t+G.need,0),found=groups.reduce((t,G)=>t+G.found,0);
+ $('grpTitle').textContent=`${groups.filter(G=>G.need>0).length} ${{bar:'barcodes',style:'styles',cat:'categories',master:'master categories'}[B.lvl]} need ${need} pcs, ${found} found`;
+ $('gtb').innerHTML=list.slice(0,300).map(G=>`<tr><td>${esc(G.gender)}</td><td>${esc(G.master)}</td><td>${esc(G.cat)}</td><td>${esc(G.label)}</td><td>${G.rcv}</td><td>${G.sold}</td><td>${G.trf}</td><td>${G.stock}</td><td><input type="number" min="0" data-g="${esc(G.g)}" value="${G.need}" aria-label="Need for ${esc(G.label)}"></td><td>${G.found}</td><td class="${G.need-G.found>0?'short':''}">${Math.max(0,G.need-G.found)||''}</td></tr>`).join('')
+  +(list.length>300?`<tr><td colspan="11" class="small">Showing 300 of ${list.length}. Use search to find others.</td></tr>`:'')
+  +(!list.length?`<tr><td colspan="11" class="small">Nothing sold or transferred in My Outlet report.</td></tr>`:'');
+}
+
+/* ---------- multi-select filters ---------- */
+const passes=(r,ex)=>F.every(f=>f.k===ex||!sel[f.k].size||sel[f.k].has(r[f.k]));
+const optsOf=k=>[...new Set(rows.filter(r=>passes(r,k)).map(r=>r[k]).filter(v=>v!==''))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+F.forEach(f=>{
+ const d=document.createElement('div');d.className='ms';d.id='ms_'+f.k;
+ d.innerHTML=`<span class="fl">${f.l}</span><button type="button"></button><div class="pn"><input type="text" placeholder="Search..." aria-label="Search ${f.l}"><div class="ls"></div></div>`;
+ $('filters').appendChild(d);
+ d.querySelector('button').onclick=()=>{const o=d.classList.contains('open');document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open'));if(!o){d.classList.add('open');d.querySelector('input').focus()}};
+ d.querySelector('input').oninput=()=>list(f.k);
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.ms'))document.querySelectorAll('.ms.open').forEach(x=>x.classList.remove('open'))});
+function list(k){
+ const d=$('ms_'+k),t=d.querySelector('input').value.trim().toLowerCase(),ls=d.querySelector('.ls');
+ const o=optsOf(k).filter(v=>v.toLowerCase().includes(t));
+ ls.innerHTML=`<label><input type="checkbox" data-all ${sel[k].size?'':'checked'}> <b>All</b></label>`+o.map(v=>`<label><input type="checkbox" data-v="${esc(v)}" ${sel[k].has(v)?'checked':''}> ${esc(v)}</label>`).join('');
+ ls.querySelectorAll('input').forEach(c=>c.onchange=()=>{
+  if(c.hasAttribute('data-all'))sel[k].clear();else{c.checked?sel[k].add(c.dataset.v):sel[k].delete(c.dataset.v)}
+  draw();
+ });
+ const b=d.querySelector('button'),n=sel[k].size;
+ b.textContent=n?(n==1?[...sel[k]][0]:n+' selected'):'All';
+}
+
+/* ---------- requirement across all sources ---------- */
+const gk=o=>B.lvl==='bar'?o.key:B.lvl==='style'?(o.style||o.key):B.lvl==='master'?(o.master||'—'):(o.cat||'Uncategorized');
+const gl=o=>B.lvl==='bar'?[o.bar||o.key,o.style,o.color,o.size].filter(Boolean).join(' · '):gk(o);
+function calc(){
+ const src=S.slice(0,count).map((s,i)=>({s,i})).filter(o=>o.s&&!o.s.err);
+ rows=[];groups=[];
+ if(MY&&!MY.err){
+  const keep=num($('keep').value),max=Math.max(1,num($('max').value));
+  // one barcode comes from one outlet only: the one with the most stock
+  const best=new Map();
+  src.forEach(({s,i})=>{for(const o of s.m.values()){const avail=o.stock-keep;if(avail<=0||!okBF(o))continue;const b=best.get(o.key);if(!b||avail>b.avail)best.set(o.key,{o,i,name:s.name,avail})}});
+  const push=(c,mine,q)=>rows.push({...c.o,src:c.name,si:c.i,my:mine?mine.stock:null,myRcv:mine?mine.rcv:null,mySold:mine?mine.sold:null,myTrf:mine?mine.trf:null,qty:q,on:true});
+  if(B.mode==='zero'){
+   for(const [key,c] of best){const mine=MY.m.get(key);if(mine&&mine.stock>0)continue;push(c,mine,Math.min(c.avail,max))}
+  }else{
+   const gm=new Map();
+   for(const o of MY.m.values()){if(!okMy(o))continue;const g=gk(o);const G=gm.get(g)||{g,label:gl(o),gender:o.gender,master:o.master,cat:o.cat,rcv:0,sold:0,trf:0,stock:0,need:0,found:0};
+    G.rcv+=o.rcv;G.sold+=o.sold;G.trf+=o.trf;G.stock+=o.stock;gm.set(g,G)}
+   const sb=new Map();for(const c of best.values()){const g=gk(c.o);if(!gm.has(g))continue;(sb.get(g)||sb.set(g,[]).get(g)).push(c)}
+   for(const G of gm.values()){
+    const ov=needOv[B.lvl+'|'+G.g];G.need=ov!=null?ov:(B.sold?G.sold:0)+(B.trf?G.trf:0);
+    if(G.need<=0)continue;
+    const cs=(sb.get(G.g)||[]).map(c=>{const mine=MY.m.get(c.o.key);return{c,mine,ms:mine?mine.stock:0,cap:Math.min(c.avail,max),q:0}})
+     .sort((a,b)=>a.ms-b.ms||b.c.avail-a.c.avail);
+    let left=G.need,moved=true;
+    while(left>0&&moved){moved=false;for(const x of cs){if(left<=0)break;if(x.q<x.cap){x.q++;left--;moved=true}}}
+    cs.forEach(x=>{if(x.q)push(x.c,x.mine,x.q)});G.found=G.need-left;
+   }
+   groups=[...gm.values()].filter(G=>G.sold||G.trf||G.need).sort((a,b)=>b.need-a.need||a.label.localeCompare(b.label,undefined,{numeric:true}));
+  }
+  rows.sort((a,b)=>a.si-b.si||(a.style+a.color+a.size).localeCompare(b.style+b.color+b.size,undefined,{numeric:true}));
+  rows.forEach((r,k)=>r.id=k);
+ }
+ drawGroups();
+ const names=new Set(rows.map(r=>r.src));[...sel.src].forEach(v=>{if(!names.has(v))sel.src.delete(v)});
+ shown=500;draw();
+}
+function vis(){
+ const q=$('q').value.trim().toLowerCase();
+ return rows.filter(r=>passes(r)&&(!q||(r.bar+' '+r.style+' '+r.color).toLowerCase().includes(q)));
+}
+function draw(){
+ F.forEach(f=>list(f.k));
+ const v=vis();
+ $('empty').hidden=rows.length>0;
+ if(!rows.length&&MY&&!MY.err&&S.some(s=>s&&!s.err))$('empty').textContent='No items to request with these settings.';
+ $('tb').innerHTML=v.slice(0,shown).map(r=>`<tr class="${r.on?'':'off'}"><td><input type="checkbox" data-i="${r.id}" ${r.on?'checked':''} aria-label="Select"></td><td class="src">${esc(r.src)}</td><td>${esc(r.gender)}</td><td>${esc(r.master)}</td><td>${esc(r.cat)}</td><td>${esc(r.style)}</td><td>${esc(r.color)}</td><td>${esc(r.size)}</td><td>${esc(r.bar)}</td><td>${esc(r.season)}</td><td>${dash(r.myRcv)}</td><td>${dash(r.mySold)}</td><td>${dash(r.myTrf)}</td><td>${dash(r.my)}</td><td>${r.stock}</td><td><b>${r.qty}</b></td></tr>`).join('');
+ $('more').hidden=v.length<=shown;$('more').textContent=`Show more (showing ${Math.min(shown,v.length)} of ${v.length} lines)`;
+ sms();
+}
+$('more').onclick=()=>{shown+=500;draw()};
+$('tb').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!==undefined){rows[+i].on=e.target.checked;e.target.closest('tr').classList.toggle('off',!e.target.checked);sms()}});
+function sms(){
+ const v=vis(),on=v.filter(r=>r.on);
+ $('total').innerHTML=rows.length?summary(on,true):'';
+ $('cnt').textContent=rows.length?'('+v.length+' lines, selected '+on.length+')':'';
+ ['pr','pdf','xls'].forEach(b=>$(b).disabled=!on.length);
+}
+const sel_=()=>vis().filter(r=>r.on);
+function bySrc(list){const m=new Map();list.forEach(r=>{const o=m.get(r.src)||[0,0];o[0]++;o[1]+=r.qty;m.set(r.src,o)});return [...m]}
+function summary(list,bars){
+ const by=new Map();list.forEach(r=>{const k=r.cat||'Uncategorized';by.set(k,(by.get(k)||0)+r.qty)});
+ const cats=[...by].sort((a,b)=>b[1]-a[1]);
+ const pcs=list.reduce((t,r)=>t+r.qty,0),bs=bySrc(list).map(([k,o])=>[k,o[1]]),mx=Math.max(1,...bs.map(b=>b[1]));
+ const tbl=(title,arr,bar)=>`<div><h4>${title}</h4><table class="nl"><tbody>${arr.map(([k,v],i)=>`<tr><td>${i+1}</td><td>${esc(k)}</td>${bar?`<td><div class="t"><span style="width:${v/mx*100}%"></span></div></td>`:''}<td>${v} pcs</td></tr>`).join('')}</tbody></table></div>`;
+ return `<div class="sum"><div class="total">Total requirement: <b>${pcs}</b> pcs <span>(${list.length} items from ${bs.length} outlet${bs.length==1?'':'s'})</span></div>
+ <div class="lists">${tbl('By category',cats,false)}${tbl('By source outlet',bs,bars)}</div></div>`;
+}
+
+/* ---------- export ---------- */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function head(){const n=new Set(sel_().map(r=>r.src)).size;return (MY&&!MY.err?MY.name:'')+' ← '+n+' source outlet'+(n==1?'':'s')+' | Product Requirement | '+new Date().toLocaleDateString('en-GB')}
+const HD=['SL','Source Outlet','Gender','Master Category','Category','Style','Color','Size','Barcode','Season','My Receive Qty','My Sale Qty','My Transfer Qty','My Stock Qty','Their Stock','Request Qty'];
+const line=(r,n)=>[n+1,r.src,r.gender,r.master,r.cat,r.style,r.color,r.size,r.bar,r.season,dash(r.myRcv),dash(r.mySold),dash(r.myTrf),dash(r.my),r.stock,r.qty];
+let dl=null;
+(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){dl=null}})();
+async function saveFile(name,data,type){
+ if(dl){
+  try{await dl.save({filename:name,data});toast('Saved: '+name)}
+  catch(e){if(e&&e.code!=='declined')toast('Could not save the file here ('+(e&&e.code||'error')+').')}
+  return;
+ }
+ const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+function xls(){
+ const r=sel_();if(!r.length){toast('No items selected');return}
+ const rec=x=>({'Source Outlet':x.src,'Gender':x.gender,'Master Category':x.master,'Category':x.cat,'Style':x.style,'Color':x.color,'Size':x.size,'Barcode':x.bar,'Season':x.season,'My Receive Qty':x.myRcv??0,'My Sale Qty':x.mySold??0,'My Transfer Qty':x.myTrf??0,'My Stock Qty':x.my??0,'Their Stock':x.stock,'Request Qty':x.qty});
+ const sheet=list=>{const d=list.map(rec);d.push({'Source Outlet':'TOTAL','Request Qty':list.reduce((t,x)=>t+x.qty,0)});return XLSX.utils.json_to_sheet(d)};
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheet(r),'All Requirement');
+ const used=new Set(['All Requirement']);
+ bySrc(r).forEach(([k])=>{let n=String(k).replace(/[\[\]:*?\/\\]/g,' ').slice(0,28).trim()||'Outlet';let b=n,j=2;while(used.has(n))n=b.slice(0,25)+' '+j++;used.add(n);XLSX.utils.book_append_sheet(wb,sheet(r.filter(x=>x.src===k)),n)});
+ const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+ saveFile('Product_Requirement_'+today()+'.xlsx',out,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+function pdf(){
+ const r=sel_();if(!r.length){toast('No items selected');return}
+ if(!window.jspdf){toast('PDF maker did not load, refresh the page');return}
+ const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ doc.setFontSize(12);doc.text(head(),148.5,10,{align:'center'});
+ doc.autoTable({startY:14,head:[HD],body:r.map(line),theme:'grid',styles:{fontSize:7.5,cellPadding:1.2,halign:'center'},headStyles:{fillColor:[233,238,245],textColor:0},margin:{left:8,right:8}});
+ let y=doc.lastAutoTable.finalY+7;const pcs=r.reduce((t,x)=>t+x.qty,0);
+ const put=(t,s)=>{if(y>200){doc.addPage();y=12}doc.setFontSize(s);doc.text(t,8,y,{maxWidth:280});y+=s*.5+2};
+ put(`Total requirement: ${pcs} pcs (${r.length} items)`,11);
+ const by=new Map();r.forEach(x=>{const k=x.cat||'Uncategorized';by.set(k,(by.get(k)||0)+x.qty)});
+ const sub=(t,arr)=>{put(t,9.5);arr.forEach(([k,v],i)=>put(`${i+1}.  ${k}: ${v} pcs`,8.5))};
+ sub('By category',[...by].sort((a,b)=>b[1]-a[1]));
+ sub('By source outlet',bySrc(r).map(([k,o])=>[k,o[1]]));
+ saveFile('Product_Requirement_'+today()+'.pdf',doc.output('arraybuffer'),'application/pdf');
+}
+/* print: in the Claude viewer printing is blocked, so save a PDF to print instead */
+const sheetEl=document.createElement('div');sheetEl.id='sheet';document.body.appendChild(sheetEl);
+function doPrint(){
+ const r=sel_();if(!r.length){toast('No items selected');return}
+ if(window.claude){toast('Printing is blocked here, saving a PDF to print');pdf();return}
+ sheetEl.innerHTML=`<h2>${esc(head())}</h2><table><thead><tr>${HD.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+r.map((x,n)=>`<tr>${line(x,n).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+`</tbody></table>`+summary(r,false);
+ window.print();
+}
+$('xls').onclick=xls;$('pdf').onclick=pdf;$('pr').onclick=doPrint;
+
+drawBasis();
+setCount(count);
+F.forEach(f=>list(f.k));
+sms();
+}
+</script></body></html>
